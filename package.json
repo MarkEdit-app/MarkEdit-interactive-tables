@@ -28,6 +28,6 @@
     "vite-plugin-singlefile": "^2.3.3"
   },
   "dependencies": {
-    "codemirror-markdown-tables": "https://github.com/MarkEdit-app/codemirror-markdown-tables#v1.2.1"
+    "codemirror-markdown-tables": "https://github.com/MarkEdit-app/codemirror-markdown-tables#v1.3.0"
   }
 }
