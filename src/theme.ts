@@ -109,6 +109,10 @@ export const tableTheme = EditorView.theme({
   '.tbl-cell-view, .tbl-cell-editor .cm-editor, .tbl-cell-editor .cm-editor .cm-scroller, .tbl-cell-editor .cm-editor .cm-content, .tbl-cell-editor .cm-editor .cm-line': {
     fontSize: 'inherit',
   },
+  // Override the host's !important typewriter padding, not the document's padding
+  '.tbl-cell-editor .cm-editor .cm-content': {
+    paddingTop: '7px !important',
+  },
   // Keep the width while CodeMirror displays old rows during a completion refresh
   '.cm-tooltip-autocomplete > ul:has(> .tbl-table-completion):not(:has(> li:not(.tbl-table-completion)))': {
     minWidth: '0',

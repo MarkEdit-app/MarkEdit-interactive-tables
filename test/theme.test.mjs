@@ -41,6 +41,14 @@ test('both schemes use adaptive overrides with the original palette as fallback'
   }
 });
 
+test('typewriter padding is overridden only inside cell editors', () => {
+  const state = EditorState.create({ extensions: tableTheme });
+  const rules = state.facet(EditorView.styleModule).flatMap(module => module.getRules().split('\n'));
+  const paddingRules = rules.filter(rule => rule.includes('padding'));
+  assert.equal(paddingRules.length, 1);
+  assert.match(paddingRules[0], /^\.\S+ \.tbl-cell-editor \.cm-editor \.cm-content \{padding-top: 7px !important;\}$/);
+});
+
 test('samples host colors, refreshes on theme changes, and removes its resources', () => {
   const elements = [];
   const window = new EventTarget();
