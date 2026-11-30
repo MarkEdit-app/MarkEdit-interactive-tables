@@ -52,9 +52,14 @@ test('typewriter padding is overridden only inside cell editors', () => {
 test('samples host colors, refreshes on theme changes, and removes its resources', () => {
   const elements = [];
   const window = new EventTarget();
+  const customProperties = new Map();
+
   let palette = { color: 'rgb(20, 30, 40)', backgroundColor: 'rgb(250, 240, 230)', borderLeftColor: 'rgb(30, 80, 150)' };
-  window.getComputedStyle = element => element.transparent
-    ? { ...palette, backgroundColor: 'rgba(0, 0, 0, 0)' } : palette;
+  window.getComputedStyle = element => ({
+    ...palette,
+    ...(element.transparent ? { backgroundColor: 'rgba(0, 0, 0, 0)' } : {}),
+    getPropertyValue: name => customProperties.get(name) ?? '',
+  });
 
   const document = {
     defaultView: window,
@@ -81,11 +86,26 @@ test('samples host colors, refreshes on theme changes, and removes its resources
   assert.doesNotMatch(style.textContent, /--tbl-theme-/);
   assert.match(style.textContent, /foreground.*4%/);
   assert.match(style.textContent, /accent.*24%, transparent/);
+  assert.match(style.textContent, /--mit-theme-border-hover-color: color-mix\(in srgb, var\(--mit-background, Canvas\), var\(--mit-foreground, CanvasText\) 55%\);/);
+  assert.match(style.textContent, /--mit-theme-border-active-color: var\(--mit-accent, Highlight\);/);
+  assert.match(style.textContent, /--mit-theme-outline-color: var\(--mit-accent, Highlight\);/);
 
   for (const theme of ['github', 'github-light', 'github-dark']) {
     host.editorConfig.theme = theme;
     window.dispatchEvent(new Event('editor-colors-changed'));
     assert.equal(style.textContent, '');
+  }
+
+  for (const name of ['--markedit-editor-color', '--markedit-editor-background-color']) {
+    customProperties.set(name, '#123456');
+    window.dispatchEvent(new Event('editor-colors-changed'));
+    assert.match(style.textContent, /--mit-background: rgb\(250, 240, 230\)/);
+    assert.match(style.textContent, /--mit-foreground: rgb\(20, 30, 40\)/);
+
+    customProperties.set(name, ' ');
+    window.dispatchEvent(new Event('editor-colors-changed'));
+    assert.equal(style.textContent, '');
+    customProperties.delete(name);
   }
 
   host.editorConfig.theme = 'custom';

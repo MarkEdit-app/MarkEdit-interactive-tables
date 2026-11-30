@@ -13,7 +13,7 @@ function derivedColors(): TableThemeProps {
     '--tbl-theme-odd-row-background': `color-mix(in srgb, ${background}, ${foreground} 4%)`,
     '--tbl-theme-text-color': foreground,
     '--tbl-theme-border-color': `color-mix(in srgb, ${background}, ${foreground} 20%)`,
-    '--tbl-theme-border-hover-color': `color-mix(in srgb, ${background}, ${accent} 55%)`,
+    '--tbl-theme-border-hover-color': `color-mix(in srgb, ${background}, ${foreground} 55%)`,
     '--tbl-theme-border-active-color': accent,
     '--tbl-theme-outline-color': accent,
     '--tbl-theme-select-all-focus-overlay': `color-mix(in srgb, ${accent} 24%, transparent)`,
@@ -57,7 +57,11 @@ export const syncTableColors = ViewPlugin.define(view => {
     key: style,
     read: () => {
       if (/^github(?:-light|-dark)?$/.test(MarkEdit.editorConfig.theme)) {
-        return '';
+        const editorStyle = window.getComputedStyle(view.dom);
+        if (editorStyle.getPropertyValue('--markedit-editor-color').trim() === ''
+          && editorStyle.getPropertyValue('--markedit-editor-background-color').trim() === '') {
+          return '';
+        }
       }
 
       const foreground = window.getComputedStyle(view.contentDOM).color;
