@@ -15,6 +15,7 @@ const {
   handlePosition,
   lineWrapping,
   tableCreationMenu,
+  enabledViewModes,
   style,
 } = readSettings(MarkEdit.userSettings);
 
@@ -34,6 +35,7 @@ const controls = createTableControls(
   }),
   tableCreationMenu,
   localizedStrings,
+  enabledViewModes,
 );
 
 MarkEdit.addExtension([

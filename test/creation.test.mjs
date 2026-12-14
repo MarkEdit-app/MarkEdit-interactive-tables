@@ -62,6 +62,7 @@ const { stringsForLocale } = await import('../src/strings.ts');
 const defaults = [{ rows: 2, cols: 2 }, { rows: 3, cols: 3 }, { rows: 4, cols: 4 }];
 const defaultSettings = {
   tableCreationMenu: defaults,
+  enabledViewModes: ['edit', 'side-by-side', 'preview', 'syntax-hidden'],
   selectionType: 'codemirror',
   handlePosition: 'outside',
   lineWrapping: 'wrap',
@@ -360,6 +361,31 @@ test('core settings work without specifying tableCreationMenu', () => {
   assert.deepEqual(readSettings({
     'extension.markeditInteractiveTables': overrides,
   }), { ...defaultSettings, ...overrides });
+});
+
+test('enabledViewModes accepts mode lists and rejects invalid values without losing other settings', () => {
+  const read = enabledViewModes => readSettings({
+    'extension.markeditInteractiveTables': { enabledViewModes, lineWrapping: 'nowrap' },
+  });
+
+  for (const modes of [[], ['syntax-hidden'], ['edit', 'preview']]) {
+    assert.deepEqual(read(modes), { ...defaultSettings, enabledViewModes: modes, lineWrapping: 'nowrap' });
+  }
+
+  const warning = mock.method(
+    console,
+    'warn', () => {},
+  );
+
+  try {
+    for (const value of ['syntax-hidden', ['edit', 'invalid'], null]) {
+      assert.deepEqual(read(value), { ...defaultSettings, lineWrapping: 'nowrap' });
+    }
+
+    assert.equal(warning.mock.callCount(), 3);
+  } finally {
+    warning.mock.restore();
+  }
 });
 
 test('invalid core settings fall back independently without losing valid settings', () => {

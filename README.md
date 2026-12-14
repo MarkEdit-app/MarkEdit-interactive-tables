@@ -20,6 +20,7 @@ Add `extension.markeditInteractiveTables` to [settings.json](https://github.com/
 {
   "extension.markeditInteractiveTables": {
     "tableCreationMenu": ["2x2", "3x3", "4x4"],
+    "enabledViewModes": ["edit", "side-by-side", "preview", "syntax-hidden"],
     "selectionType": "codemirror",
     "handlePosition": "outside",
     "lineWrapping": "wrap",
@@ -33,6 +34,10 @@ Add `extension.markeditInteractiveTables` to [settings.json](https://github.com/
 ```
 
 `tableCreationMenu` controls the table suggestions shown when you type `|` at the start of a line. Sizes use `"rowsxcolumns"` (positive integers, including the header row). Use `[]` to disable `|` suggestions; the menu then uses the default sizes.
+
+`enabledViewModes` limits interactive tables to selected [Markdown View Modes](https://github.com/MarkEdit-app/MarkEdit-preview). Use `["syntax-hidden"]` for Mixed mode only, or `[]` to keep table source in every mode. Without Preview, the editor is treated as `"edit"`.
+
+**Show Table Source** remains available in enabled modes. Each editor preserves your source/visual choice across mode changes, including visits to excluded modes. Automatic changes do not move focus or the selection.
 
 These options apply only to tables and their cells:
 

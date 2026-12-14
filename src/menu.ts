@@ -6,22 +6,29 @@ import { MarkEdit } from 'markedit-api';
 import { insertTable } from './creation.ts';
 import { defaultTableSizes } from './settings.ts';
 import { createSourceMode } from './source.ts';
+import { currentViewMode, observeViewMode, viewModes } from './preview.ts';
 import { localizedStrings } from './strings.ts';
 
 import type { Extension } from '@codemirror/state';
 import type { MenuItem } from 'markedit-api';
 import type { TableSize } from './settings';
 import type { LocalizedStrings } from './strings';
+import type { ViewMode } from './preview';
 
 export function createTableControls(
   renderer: Extension,
   sizes: readonly TableSize[],
   strings: LocalizedStrings = localizedStrings,
+  enabledViewModes: readonly ViewMode[] = viewModes,
 ): {
   extension: Extension;
   menu: MenuItem;
 } {
   const compartment = new Compartment();
+  const disabled: Extension = [];
+  const sourceViews = new WeakSet<EditorView>();
+  const restricted = viewModes.some(mode => !enabledViewModes.includes(mode));
+  const canRender = (view: EditorView) => !restricted || enabledViewModes.includes(currentViewMode(view));
   const isRendered = (view: EditorView) => compartment.get(view.state) === renderer;
   const menuSizes = sizes.length === 0 ? defaultTableSizes : sizes;
   const setRendered = (view: EditorView | undefined, rendered: boolean) => {
@@ -30,11 +37,22 @@ export function createTableControls(
       return;
     }
 
+    if (!canRender(view)) {
+      console.warn('MarkEdit-interactive-tables: table rendering is disabled in the current view mode.');
+      return;
+    }
+
     view.dispatch({
       effects: compartment.reconfigure(rendered ? renderer : sourceMode),
       selection: view.state.selection,
       scrollIntoView: true,
     });
+
+    if (rendered) {
+      sourceViews.delete(view);
+    } else {
+      sourceViews.add(view);
+    }
 
     view.focus();
   };
@@ -45,7 +63,19 @@ export function createTableControls(
   );
 
   return {
-    extension: compartment.of(renderer),
+    extension: restricted ? [
+      compartment.of(disabled),
+      observeViewMode(view => {
+        const enabled = canRender(view);
+        const current = compartment.get(view.state);
+        if (enabled ? current === disabled : current !== disabled) {
+          const preferred = sourceViews.has(view) ? sourceMode : renderer;
+          view.dispatch({
+            effects: compartment.reconfigure(enabled ? preferred : disabled),
+          });
+        }
+      }),
+    ] : compartment.of(renderer),
     menu: {
       title: strings.extensionMenu,
       children: [
@@ -122,7 +152,7 @@ export function createTableControls(
           state: () => {
             const view = MarkEdit.editorView;
             return {
-              isEnabled: view !== undefined && !view.composing,
+              isEnabled: view !== undefined && !view.composing && canRender(view),
               isSelected: view !== undefined && !isRendered(view),
             };
           },

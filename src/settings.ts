@@ -1,4 +1,6 @@
 import type { MarkdownTablesConfig, TableStyleProps } from 'codemirror-markdown-tables';
+import { viewModes } from './preview.ts';
+import type { ViewMode } from './preview.ts';
 
 export interface TableSize {
   rows: number;
@@ -9,6 +11,7 @@ export const defaultTableSizes: readonly TableSize[] = [2, 3, 4].map(size => ({ 
 
 type Settings = Required<Pick<MarkdownTablesConfig, 'selectionType' | 'handlePosition' | 'lineWrapping'>> & {
   tableCreationMenu: readonly TableSize[];
+  enabledViewModes: readonly ViewMode[];
   style: {
     fontFamily: string;
     fontSize: string;
@@ -19,6 +22,7 @@ type Settings = Required<Pick<MarkdownTablesConfig, 'selectionType' | 'handlePos
 export function readSettings(userSettings: unknown): Settings {
   const defaults: Settings = {
     tableCreationMenu: defaultTableSizes,
+    enabledViewModes: viewModes,
     selectionType: 'codemirror',
     handlePosition: 'outside',
     lineWrapping: 'wrap',
@@ -57,6 +61,7 @@ export function readSettings(userSettings: unknown): Settings {
 
   return {
     tableCreationMenu,
+    enabledViewModes: readViewModes('enabledViewModes' in settings ? settings.enabledViewModes : undefined),
     selectionType: readChoice('selectionType',
       'selectionType' in settings ? settings.selectionType : undefined, ['codemirror', 'native']),
     handlePosition: readChoice('handlePosition',
@@ -65,6 +70,19 @@ export function readSettings(userSettings: unknown): Settings {
       'lineWrapping' in settings ? settings.lineWrapping : undefined, ['wrap', 'nowrap']),
     style: readStyle('style' in settings ? settings.style : undefined),
   };
+}
+
+function readViewModes(value: unknown): readonly ViewMode[] {
+  if (value === undefined) {
+    return viewModes;
+  }
+
+  if (Array.isArray(value) && value.every((mode): mode is ViewMode => viewModes.some(known => known === mode))) {
+    return value;
+  }
+
+  console.warn(`MarkEdit-interactive-tables: enabledViewModes must be an array of ${viewModes.join(', ')}. Using defaults.`);
+  return viewModes;
 }
 
 function readStyle(value: unknown): Settings['style'] {

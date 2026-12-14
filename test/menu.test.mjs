@@ -57,8 +57,8 @@ beforeEach(() => {
   host.editorView = undefined;
 });
 
-function setup({ doc = '', selection, sizes = [{ rows: 2, cols: 2 }], extensions = [] } = {}) {
-  const controls = createTableControls(renderer, sizes);
+function setup({ doc = '', selection, sizes = [{ rows: 2, cols: 2 }], extensions = [], enabledViewModes } = {}) {
+  const controls = createTableControls(renderer, sizes, undefined, enabledViewModes);
   const view = {
     state: EditorState.create({
       doc, selection,
@@ -390,6 +390,108 @@ test('rendering state belongs to each editor rather than a global boolean', () =
   assert.equal(toggle.state().isSelected, false);
   host.editorView = view;
   assert.equal(toggle.state().isSelected, true);
+});
+
+function setupViewModes(enabledViewModes) {
+  const fixture = setup({ doc: 'original', selection: { anchor: 3 }, enabledViewModes });
+  const pane = {};
+  let mode;
+  let refresh;
+
+  const body = {
+    classList: { contains: name => name === 'markdown-container' && mode === 'side-by-side' },
+    querySelector: selector => mode !== undefined
+      && (selector === ':scope > .markdown-body' || mode === 'preview') ? pane : null,
+  };
+
+  fixture.view.dom = Object.assign(new EventTarget(), {
+    classList: { contains: name => name === 'cm-md-syntaxHiddenMode' && mode === 'syntax-hidden' },
+    ownerDocument: {
+      body,
+      defaultView: {
+        MutationObserver: class {
+          constructor(listener) { refresh = listener; }
+          observe() {}
+          disconnect() {}
+        },
+      },
+    },
+  });
+
+  const plugin = fixture.controls.extension[1].create(fixture.view);
+  return {
+    ...fixture, plugin,
+    setMode(value) {
+      mode = value;
+      refresh();
+    },
+  };
+}
+
+test('only renders in enabled modes without moving focus or selection', async t => {
+  const { view, toggle, plugin, setMode } = setupViewModes(['syntax-hidden']);
+  t.after(() => plugin.destroy());
+
+  const selection = view.state.selection;
+  await Promise.resolve();
+  assert.equal(view.state.field(renderer, false), undefined);
+  assert.equal(toggle.state().isEnabled, false);
+
+  setMode('syntax-hidden');
+  assert.equal(view.state.field(renderer), true);
+  assert.equal(toggle.state().isEnabled, true);
+
+  const count = view.transactions.length;
+  setMode('syntax-hidden');
+  assert.equal(view.transactions.length, count);
+
+  for (const mode of ['side-by-side', 'preview', 'edit']) {
+    setMode(mode);
+    assert.equal(view.state.field(renderer, false), undefined);
+    assert.equal(toggle.state().isEnabled, false);
+  }
+
+  assert.equal(view.state.selection.eq(selection), true);
+  assert.equal(view.focus.mock.callCount(), 0);
+  assert.ok(view.transactions.every(transaction => !transaction.scrollIntoView));
+});
+
+test('manual source survives the intermediate edit state while Mixed mode loads', async t => {
+  const { view, toggle, plugin, setMode } = setupViewModes(['side-by-side', 'syntax-hidden']);
+  t.after(() => plugin.destroy());
+  setMode('side-by-side');
+  toggle.action();
+
+  setMode('edit');
+  await Promise.resolve();
+  setMode('syntax-hidden');
+  assert.equal(view.state.field(renderer, false), undefined);
+  assert.equal(toggle.state().isSelected, true);
+
+  toggle.action();
+  setMode('edit');
+  await Promise.resolve();
+  setMode('syntax-hidden');
+  assert.equal(view.state.field(renderer), true);
+  assert.equal(toggle.state().isSelected, false);
+});
+
+test('mode changes wait for composition to finish', async t => {
+  const { view, plugin, setMode } = setupViewModes(['edit', 'preview']);
+  t.after(() => plugin.destroy());
+  await Promise.resolve();
+  assert.equal(view.state.field(renderer), true);
+
+  view.composing = true;
+  setMode('syntax-hidden');
+  assert.equal(view.state.field(renderer), true);
+  view.composing = false;
+  view.dom.dispatchEvent(new Event('compositionend'));
+
+  await Promise.resolve();
+  assert.equal(view.state.field(renderer, false), undefined);
+  setMode('preview');
+  assert.equal(view.state.field(renderer), true);
 });
 
 test('source preview action restores the clicked editor, selection, and menu state', () => {
